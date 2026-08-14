@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{{ browser_title }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            max-width: 750px;
+            margin: 0 auto;
+            padding-bottom: 60px;
+        }
+
+        .notice-bar {
+            background: #fff;
+            color: #ff6600;
+            padding: 10px 15px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+        }
+        .notice-bar i { margin-right: 8px; flex-shrink:0; }
+        .notice-bar .scroll-text { flex:1; }
+
+
+        .cat-dropdown {
+            display:none; position:absolute; top:100%; left:0;
+            background:#fff; border:1px solid #e0e0e0; border-radius:8px;
+            margin-top:4px; max-height:360px; overflow:hidden;
+            box-shadow:0 4px 16px rgba(0,0,0,0.1); z-index:200; min-width:160px;
+        }
+        .cat-dropdown.show { display:block; }
+        .cat-dropdown .grid {
+            display:grid; grid-template-columns:1fr; overflow-y:auto; max-height:320px;
+        }
+        .cat-dropdown .grid .item {
+            padding:12px 14px; font-size:13px; cursor:pointer; color:#333;
+            border-bottom:1px solid #f5f5f5; transition:all 0.15s;
+            white-space:normal; word-break:break-all;
+        }
+        .cat-dropdown .grid .item:hover { background:#fff5ee; }
+        .cat-dropdown .grid .item:active { background:#ffe6d5; }
+        .cat-dropdown .grid .item.cur { background:#fff0e6; color:#ff6600; font-weight:600; }
+
+        .goods-list { padding: 10px; display:flex; flex-direction:column; gap:10px; }
+        .goods-card {
+            display:flex; gap:12px; background:#fff; border-radius:10px;
+            padding:12px; box-shadow:0 1px 4px rgba(0,0,0,0.06);
+            transition:transform 0.2s;
+        }
+        .goods-card:active { transform:scale(0.98); }
+        .goods-card.dim { opacity:0.6; }
+        .goods-card .img-wrap {
+            width:100px; height:100px; flex-shrink:0; border-radius:8px;
+            overflow:hidden; background:#f5f5f5;
+        }
+        .goods-card .img-wrap img { width:100%; height:100%; object-fit:cover; }
+        .goods-card .info { flex:1; min-width:0; display:flex; flex-direction:column; }
+        .goods-card .title {
+            font-size:14px; line-height:1.4; font-weight:500; color:#333; min-height:2.8em;
+            display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+            overflow:hidden;
+        }
+        .goods-card .copy-btn {
+            display:inline-flex; align-items:center; gap:4px; align-self:flex-start;
+            padding:6px 14px; background:#fff0e6; color:#ff6600; border:1px solid #ffdcc4;
+            border-radius:6px; font-size:12px; cursor:pointer; transition:all 0.2s;
+        }
+        .goods-card .copy-btn:active { background:#ffe0cc; }
+        .goods-card .copy-btn.copied { background:#52c41a; color:#fff; border-color:#52c41a; }
+        .goods-card .cat-tag { font-size:11px; color:#999; }
+        .status-badge { font-size:11px; padding:2px 8px; border-radius:4px; white-space:nowrap; }
+        .badge-gray { background:#f0f0f0; color:#999; }
+        .badge-yellow { background:#fff7e6; color:#d48806; }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+            font-size: 14px;
+        }
+        .empty-state i { font-size: 48px; display: block; margin-bottom: 12px; color: #ddd; }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+        .loading i { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .img-modal {
+            display:none; position:fixed; top:0; left:0; right:0; bottom:0;
+            background:rgba(0,0,0,0.85); z-index:1000; justify-content:center;
+            align-items:center; padding:20px;
+        }
+        .img-modal.show { display:flex; }
+        .img-modal-content {
+            max-width:90vw; max-height:90vh; display:flex; flex-direction:column;
+            align-items:center; gap:12px;
+        }
+        .img-modal-content img {
+            max-width:100%; max-height:70vh; border-radius:8px; object-fit:contain;
+        }
+        .img-modal-actions {
+            display:flex; gap:8px; width:100%; max-width:300px;
+        }
+        .img-modal-actions .copy-btn {
+            flex:1; display:flex; align-items:center; justify-content:center; gap:4px;
+            padding:10px; background:#ff6600; color:#fff; border:none; border-radius:8px;
+            font-size:14px; cursor:pointer;
+        }
+        .img-modal-actions .copy-btn:active { background:#e05500; }
+        .img-modal-actions .copy-btn.copied { background:#52c41a; }
+        .img-modal-actions .badge-gray { background:rgba(255,255,255,0.15); color:rgba(255,255,255,0.6); border-radius:8px; }
+        .img-modal-actions .badge-yellow { background:rgba(255,255,255,0.15); color:#ffd666; border-radius:8px; }
+        .img-modal-actions .close-btn {
+            padding:10px 16px; background:rgba(255,255,255,0.15); color:#fff;
+            border:none; border-radius:8px; font-size:14px; cursor:pointer;
+        }
+        .img-modal-actions .close-btn:active { background:rgba(255,255,255,0.3); }
+        .img-toast {
+            display:none; padding:8px 14px; border-radius:6px;
+            background:rgba(255,255,255,0.85); color:#555;
+            font-size:13px; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+        }
+        .img-toast.show { display:block; }
+
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.75);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 9999;
+            display: none;
+        }
+
+        .back-top {
+            position: fixed;
+            right: 20px;
+            bottom: 80px;
+            width: 56px;
+            height: 56px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: #888;
+            cursor: pointer;
+            z-index: 50;
+            transition: opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .back-top.show { opacity: 1; pointer-events: auto; }
+        .float-search {
+            position: fixed; right: 20px; bottom: 150px; width: 56px; height: 56px;
+            background: #fff; color: #888; border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; cursor: pointer; z-index: 50; text-decoration: none;
+            transition: transform 0.2s;
+        }
+        .float-search:active { transform: scale(0.92); }
+        .quick-btns { display:flex; gap:6px; padding:8px 12px; background:#fff; border-bottom:1px solid #f0f0f0; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        .quick-btns .qb { flex:0 0 auto; padding:7px 14px; border:none; border-radius:6px; font-size:13px; cursor:pointer; text-align:center; white-space:nowrap; font-weight:500; transition:opacity 0.2s; min-width:0; }
+        .quick-btns .qb:active { opacity:0.7; }
+
+        @media (max-width: 380px) {
+            .goods-card .title { font-size: 12px; }
+        }
+        @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,0.6)}70%{box-shadow:0 0 0 10px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+    </style>
+</head>
+<body>
+{% raw %}
+        <div id="app">
+            <div style="padding:8px 15px;background:#ff6600;color:#fff;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;">
+                <span style="flex-shrink:0;">{{ siteTitle }}</span>
+                <div ref="catSelector" style="position:relative;">
+                    <div class="sel-btn" :class="{open: dropdownOpen}" @click="toggleDropdown" style="display:flex;align-items:center;gap:4px;height:30px;padding:0 12px;background:#fff;color:#ff6600;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;border:none;">
+                        <span>{{ currentCategory || '全部分类' }}</span>
+                        <span class="arrow" :style="{fontSize:'10px',transition:'transform 0.2s',color:'rgba(255,102,0,0.6)',transform:dropdownOpen?'rotate(180deg)':''}">▼</span>
+                    </div>
+                    <div class="cat-dropdown" :class="{show: dropdownOpen}">
+                        <div class="grid">
+                            <div class="item" :class="{cur: !currentCategory}" @click.stop="selectCategory('')">全部分类</div>
+                            <div v-for="cat in categories" :key="cat.id" class="item" :class="{cur: currentCategory === cat.name}" @click.stop="selectCategory(cat.name)">{{ cat.name }}</div>
+                        </div>
+                    </div>
+                </div>
+                <a href="/super-search" style="display:flex;align-items:center;gap:4px;padding:6px 14px;background:#fff;color:#ff6600;border-radius:20px;font-size:13px;font-weight:500;text-decoration:none;animation:livePulse 2s ease-in-out infinite;white-space:nowrap;margin-left:auto;"><i class="fa fa-search"></i> 超级搜索</a>
+            </div>
+            <div class="notice-bar" style="display:flex;align-items:center;gap:10px;">
+                <i class="fa fa-bullhorn"></i>
+                <span class="scroll-text" id="noticeText">加载中...</span>
+            </div>
+
+            <div class="quick-btns" v-if="quickButtons.length > 0">
+            <button v-for="(btn, i) in quickButtons" :key="i" class="qb"
+                    :style="{background: btn.color==='red'?'#fff1f0':btn.color==='yellow'?'#fffbe6':'#fff7e6', color: btn.color==='red'?'#ff4d4f':btn.color==='yellow'?'#d48806':'#ff7a45'}"
+                    @click="clickQuickBtn(btn)">
+                {{ btn.title }}
+            </button>
+        </div>
+
+
+
+        <div id="goodsArea">
+            <div v-if="loading" class="loading">
+                <i class="fa fa-spinner"></i> 加载中...
+            </div>
+            <div v-else-if="goods.length === 0" class="empty-state">
+                <i class="fa fa-inbox"></i>
+                暂无商品
+            </div>
+            <div v-else class="goods-list">
+                <div v-for="(item, index) in goods" :key="index" class="goods-card" :class="{dim: item.convert_error}">
+                    <div class="img-wrap" style="cursor:pointer;" @click="showImagePreview(item)">
+                        <img :src="item['图片链接'] || item.pic_url" alt="" loading="lazy"
+                             onerror="this.style.display='none'">
+                    </div>
+                    <div class="info">
+                        <div class="title">{{ item['商品标题'] || item.name }}</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:auto;">
+                            <div class="cat-tag" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item['分类'] || item.category_name }}</div>
+                            <template v-if="item.convert_error">
+                                <span class="status-badge" :class="item.convert_error.indexOf('API无法识别')>=0?'badge-gray':'badge-yellow'">
+                                    {{ item.convert_error.indexOf('API无法识别')>=0 ? '商品异常' : '口令失效' }}
+                                </span>
+                            </template>
+                            <button v-else class="copy-btn"
+                                    :data-word="item['转链后'] || item['淘口令'] || item.converted_word || item.word"
+                                    @click="copyWord($event)">
+                                <i class="fa fa-copy"></i> 复制口令
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div v-if="loadingMore" style="text-align:center;padding:20px;color:#999;font-size:13px;">
+                    <i class="fa fa-spinner" style="animation:spin 1s linear infinite;"></i> 加载更多...
+                </div>
+                <div v-if="!hasMore && goods.length > 0" style="text-align:center;padding:16px;color:#ccc;font-size:12px;">
+                    — 已显示全部 {{ totalGoods }} 件商品 —
+                </div>
+            </div>
+        </div>
+
+        <a class="float-search" href="/super-search" title="超级搜索">
+            <i class="fa fa-search"></i>
+        </a>
+        <div class="back-top" id="backTop" @click="scrollToTop">
+            <i class="fa fa-arrow-up"></i>
+        </div>
+
+        <div class="img-modal" id="imgModal" @click.self="closeImagePreview">
+            <div class="img-modal-content">
+                <img :src="previewImg" alt="">
+                <div class="img-modal-actions">
+                    <template v-if="previewError">
+                        <span class="status-badge" :class="previewError.indexOf('API无法识别')>=0?'badge-gray':'badge-yellow'" style="flex:1;text-align:center;font-size:13px;padding:10px;">
+                            {{ previewError.indexOf('API无法识别')>=0 ? '商品异常' : '口令失效' }}
+                        </span>
+                    </template>
+                    <template v-else>
+                        <button class="copy-btn" :data-word="previewWord" @click="copyWordImg($event)" style="flex:1;justify-content:center;"><i class="fa fa-copy"></i> 复制口令</button>
+                    </template>
+                    <button class="close-btn" @click="closeImagePreview"><i class="fa fa-times"></i> 关闭</button>
+                </div>
+                <div class="img-toast" id="imgToast">复制成功，请打开淘宝APP 查看</div>
+            </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+    </div>
+{% endraw %}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/2.7.14/vue.min.js"></script>
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                siteTitle: '{{ site_title|e }}',
+                categories: [],
+                currentCategory: '',
+                goods: [],
+                loading: false,
+
+                dropdownOpen: false,
+                previewImg: '',
+                previewWord: '',
+                previewError: '',
+                quickButtons: [],
+                totalGoods: 0,
+                goodsPage: 1,
+                hasMore: true,
+                loadingMore: false,
+                loadedOnce: false,
+            },
+            created() {
+                this.loadCategories();
+                this.loadNotice();
+            },
+            mounted() {
+                window.addEventListener('scroll', this.handleScroll);
+                window.addEventListener('scroll', this._checkInfiniteScroll);
+                document.addEventListener('click', this._handleOutsideClick);
+            },
+            beforeDestroy() {
+                window.removeEventListener('scroll', this.handleScroll);
+                window.removeEventListener('scroll', this._checkInfiniteScroll);
+                document.removeEventListener('click', this._handleOutsideClick);
+            },
+            methods: {
+                async loadCategories() {
+                    try {
+                        const resp = await fetch('/api/categories');
+                        const cats = await resp.json();
+                        this.categories = cats;
+                        this.currentCategory = '';
+                        this.loadGoods('');
+                        this.loadNotice();
+                        this.loadQuickButtons();
+                    } catch (e) {
+                        console.error('加载分类失败', e);
+                    }
+                },
+                async loadQuickButtons() {
+                    try {
+                        const resp = await fetch('/api/settings/quick-buttons');
+                        const data = await resp.json();
+                        this.quickButtons = data.buttons || [];
+                    } catch (e) { console.error(e); }
+                },
+                clickQuickBtn(btn) {
+                    if (!btn.content) return;
+                    if (btn.content.startsWith('http://') || btn.content.startsWith('https://')) {
+                        window.open(btn.content, '_blank');
+                    } else {
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(btn.content).then(() => {
+                                this.showToast(btn.tip || '已复制: ' + btn.title);
+                            }).catch(() => {});
+                        }
+                    }
+                },
+                async loadNotice() {
+                    try {
+                        const resp = await fetch('/api/settings/notice');
+                        const data = await resp.json();
+                        if (data.text) {
+                            document.getElementById('noticeText').textContent = data.text;
+                        }
+                    } catch (e) {
+                        console.error('加载公告失败', e);
+                    }
+                },
+                async loadGoods(category, append) {
+                    if (!append) { this.goodsPage = 1; this.hasMore = true; this.goods = []; }
+                    this.loading = !append;
+                    this.loadingMore = !!append;
+                    try {
+                        const baseUrl = category ? '/api/goods?category=' + encodeURIComponent(category) : '/api/goods';
+                        const url = baseUrl + (baseUrl.includes('?') ? '&' : '?') + 'page=' + this.goodsPage;
+                        const resp = await fetch(url);
+                        const data = await resp.json();
+                        var items = data.items || data;
+                        if (append) {
+                            this.goods = this.goods.concat(items);
+                        } else {
+                            this.goods = items;
+                        }
+                        this.totalGoods = data.total || this.goods.length;
+                        this.hasMore = this.goods.length < this.totalGoods;
+                        this.goodsPage += 1;
+                    } catch (e) {
+                        console.error('加载商品失败', e);
+                    }
+                    if (!this.loadedOnce && !append) {
+                        this.loadedOnce = true;
+                        this.showToast('已加载 ' + this.totalGoods + ' 件商品');
+                    }
+                    this.loading = false;
+                    this.loadingMore = false;
+                },
+                toggleDropdown() {
+                    this.dropdownOpen = !this.dropdownOpen;
+                },
+                closeDropdown() {
+                    this.dropdownOpen = false;
+                },
+                _handleOutsideClick(e) {
+                    const el = this.$refs.catSelector;
+                    if (this.dropdownOpen && el && !el.contains(e.target)) {
+                        this.closeDropdown();
+                    }
+                },
+                selectCategory(name) {
+                    this.closeDropdown();
+                    this.switchCategory(name);
+                },
+                showImagePreview(item) {
+                    this.previewImg = item['图片链接'] || item.pic_url || '';
+                    this.previewWord = item['转链后'] || item['淘口令'] || item.converted_word || item.word || '';
+                    this.previewError = item.convert_error || '';
+                    document.getElementById('imgModal').classList.add('show');
+                },
+                closeImagePreview() {
+                    document.getElementById('imgModal').classList.remove('show');
+                    document.getElementById('imgToast').classList.remove('show');
+                },
+                copyWordImg(event) {
+                    const btn = event.currentTarget;
+                    const word = btn.getAttribute('data-word');
+                    if (!word) return;
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(word).then(() => {
+                            this.showImgCopied(btn);
+                        }).catch(() => {
+                            this.fallbackCopyImg(word, btn);
+                        });
+                    } else {
+                        this.fallbackCopyImg(word, btn);
+                    }
+                },
+                fallbackCopyImg(text, btn) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try {
+                        document.execCommand('copy');
+                        this.showImgCopied(btn);
+                    } catch (e) {}
+                    document.body.removeChild(ta);
+                },
+                showImgCopied(btn) {
+                    btn.classList.add('copied');
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '<i class="fa fa-check"></i> 已复制';
+                    const toast = document.getElementById('imgToast');
+                    toast.classList.add('show');
+                    setTimeout(() => {
+                        btn.classList.remove('copied');
+                        btn.innerHTML = orig;
+                        toast.classList.remove('show');
+                    }, 2000);
+                },
+                switchCategory(name) {
+                    if (this.currentCategory === name) return;
+                    this.currentCategory = name;
+                    this.loadGoods(name);
+                    this.scrollToTop();
+                },
+                copyWord(event) {
+                    const btn = event.currentTarget;
+                    const word = btn.getAttribute('data-word');
+                    if (!word) {
+                        this.showToast('暂无口令');
+                        return;
+                    }
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(word).then(() => {
+                            this.showCopied(btn);
+                        }).catch(() => {
+                            this.fallbackCopy(word, btn);
+                        });
+                    } else {
+                        this.fallbackCopy(word, btn);
+                    }
+                },
+                fallbackCopy(text, btn) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try {
+                        document.execCommand('copy');
+                        this.showCopied(btn);
+                    } catch (e) {
+                        this.showToast('复制失败，请手动复制');
+                    }
+                    document.body.removeChild(ta);
+                },
+                showCopied(btn) {
+                    btn.classList.add('copied');
+                    const orig = btn.innerHTML;
+                    btn.innerHTML = '<i class="fa fa-check"></i> 已复制';
+                    this.showToast('复制成功，请打开淘宝APP 查看');
+                    setTimeout(() => {
+                        btn.classList.remove('copied');
+                        btn.innerHTML = orig;
+                    }, 2000);
+                },
+                showToast(msg) {
+                    const el = document.getElementById('toast');
+                    el.textContent = msg;
+                    el.style.display = 'block';
+                    setTimeout(() => { el.style.display = 'none'; }, 1500);
+                },
+                handleScroll() {
+                    const btn = document.getElementById('backTop');
+                    if (window.scrollY > 300) {
+                        btn.classList.add('show');
+                    } else {
+                        btn.classList.remove('show');
+                    }
+                },
+                _checkInfiniteScroll() {
+                    if (this.loadingMore || !this.hasMore) return;
+                    var doc = document.documentElement;
+                    if (doc.scrollHeight - doc.scrollTop - doc.clientHeight < 300) {
+                        this.loadGoods(this.currentCategory, true);
+                    }
+                },
+                scrollToTop() {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+        });
+    </script>
+</body>
+</html>

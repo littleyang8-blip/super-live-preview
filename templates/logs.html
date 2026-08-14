@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统日志 - 直播预告</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #333; max-width: 960px; margin: 0 auto; padding: 16px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+        .header h1 { font-size: 20px; }
+        .header a { color: #ff6600; text-decoration: none; font-size: 14px; }
+        .filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+        .filters select, .filters input { height: 34px; border: 1px solid #e0e0e0; border-radius: 6px; padding: 0 8px; font-size: 13px; outline: none; background: #fff; }
+        .filters select:focus, .filters input:focus { border-color: #ff6600; }
+        .btn { display: inline-flex; align-items: center; gap: 4px; padding: 7px 14px; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; }
+        .btn-primary { background: #ff6600; color: #fff; }
+        .btn-outline { background: #fff; border: 1px solid #e0e0e0; color: #666; }
+        .log-list { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); overflow: hidden; }
+        .log-item { display: flex; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #f0f0f0; font-size: 13px; align-items: flex-start; }
+        .log-item:last-child { border-bottom: none; }
+        .log-time { color: #999; white-space: nowrap; font-size: 12px; min-width: 130px; flex-shrink: 0; }
+        .log-level { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; min-width: 50px; text-align: center; flex-shrink: 0; }
+        .log-level.INFO { background: #e6f7ff; color: #1890ff; }
+        .log-level.WARNING { background: #fff7e6; color: #fa8c16; }
+        .log-level.ERROR { background: #fff1f0; color: #ff4d4f; }
+        .log-category { color: #666; min-width: 50px; font-size: 12px; flex-shrink: 0; }
+        .log-msg { flex: 1; word-break: break-all; line-height: 1.5; }
+        .empty { text-align: center; padding: 40px; color: #999; }
+        .pagination { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 12px 0; font-size: 13px; }
+        .pagination .page-btn { padding: 6px 12px; border: 1px solid #e0e0e0; border-radius: 4px; background: #fff; cursor: pointer; color: #666; font-size: 12px; }
+        .pagination .page-btn:hover { border-color: #ff6600; color: #ff6600; }
+        .pagination .page-btn.active { background: #ff6600; color: #fff; border-color: #ff6600; }
+        .pagination .page-btn:disabled { opacity: 0.4; cursor: default; }
+        .auto-refresh { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #666; }
+        @media (max-width: 640px) {
+            .log-item { flex-wrap: wrap; gap: 4px; }
+            .log-time { min-width: auto; }
+            .filters { flex-direction: column; }
+            .filters select, .filters input { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fa fa-list-alt"></i> 系统日志</h1>
+        <a href="/admin"><i class="fa fa-arrow-left"></i> 返回后台</a>
+    </div>
+
+    <div class="filters">
+        <select id="filterCategory">
+            <option value="">全部分类</option>
+            <option value="scrape">采集</option><option value="convert">转链</option><option value="miyuan">蜜源</option>
+            <option value="login">登录</option><option value="product">商品</option><option value="category">分类</option><option value="system">系统</option>
+        </select>
+        <input type="date" id="filterDateStart">
+        <input type="date" id="filterDateEnd">
+        <button class="btn btn-primary" onclick="loadLogs()"><i class="fa fa-search"></i> 查询</button>
+        <button class="btn btn-outline" onclick="loadLogs()"><i class="fa fa-refresh"></i> 刷新</button>
+        <label class="auto-refresh"><input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()"> 自动刷新</label>
+    </div>
+
+    <div class="log-list" id="logList"><div class="empty">加载中...</div></div>
+    <div class="pagination" id="pagination"></div>
+
+    <script>
+        let currentPage = 1;
+        let autoRefreshTimer = null;
+
+        async function loadLogs() {
+            const category = document.getElementById('filterCategory').value;
+            const startDate = document.getElementById('filterDateStart').value;
+            const endDate = document.getElementById('filterDateEnd').value;
+            let url = '/api/logs?limit=50&page=' + currentPage;
+            if (category) url += '&category=' + encodeURIComponent(category);
+            if (startDate) url += '&start_date=' + new Date(startDate).getTime() / 1000;
+            if (endDate) url += '&end_date=' + (new Date(endDate).getTime() / 1000 + 86400);
+            try {
+                const resp = await fetch(url);
+                const data = await resp.json();
+                renderLogs(data.items || []);
+                renderPagination(data.total || 0, data.page || 1);
+            } catch (e) {
+                document.getElementById('logList').innerHTML = '<div class="empty">加载失败</div>';
+            }
+        }
+
+        function renderLogs(logs) {
+            const el = document.getElementById('logList');
+            if (!logs || logs.length === 0) {
+                el.innerHTML = '<div class="empty">暂无日志</div>';
+                return;
+            }
+            let html = '';
+            logs.forEach(log => {
+                const time = new Date(log.created_at * 1000);
+                const ts = time.getFullYear() + '-' + String(time.getMonth()+1).padStart(2,'0') + '-' + String(time.getDate()).padStart(2,'0') + ' ' + String(time.getHours()).padStart(2,'0') + ':' + String(time.getMinutes()).padStart(2,'0') + ':' + String(time.getSeconds()).padStart(2,'0');
+                html += '<div class="log-item">';
+                html += '<span class="log-time">' + ts + '</span>';
+                html += '<span class="log-level ' + log.level + '">' + log.level + '</span>';
+                html += '<span class="log-category">' + log.category + '</span>';
+                html += '<span class="log-msg">' + escHtml(log.message) + '</span></div>';
+            });
+            el.innerHTML = html;
+        }
+
+        function renderPagination(total, page) {
+            var el = document.getElementById('pagination');
+            var totalPages = Math.ceil(total / 50);
+            if (totalPages <= 1) { el.innerHTML = ''; return; }
+            var html = '<span style="color:#999;font-size:12px;margin-right:8px;">共' + total + '条</span>';
+            html += '<button class="page-btn"' + (page<=1?' disabled':' onclick="goPage('+(page-1)+')"') + '>上一页</button>';
+            var s = Math.max(1, page-2), e = Math.min(totalPages, page+2);
+            if (s>1) { html += '<button class="page-btn" onclick="goPage(1)">1</button>'; if (s>2) html += '<span style="color:#999">...</span>'; }
+            for (var i=s; i<=e; i++) html += '<button class="page-btn'+(i===page?' active':'')+'" onclick="goPage('+i+')">'+i+'</button>';
+            if (e<totalPages) { if (e<totalPages-1) html += '<span style="color:#999">...</span>'; html += '<button class="page-btn" onclick="goPage('+totalPages+')">'+totalPages+'</button>'; }
+            html += '<button class="page-btn"' + (page>=totalPages?' disabled':' onclick="goPage('+(page+1)+')"') + '>下一页</button>';
+            el.innerHTML = html;
+        }
+
+        function goPage(p) { currentPage = p; loadLogs(); }
+
+        function escHtml(s) { if (!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+        function toggleAutoRefresh() {
+            if (document.getElementById('autoRefresh').checked) { autoRefreshTimer = setInterval(loadLogs, 5000); }
+            else { if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; } }
+        }
+
+        loadLogs();
+    </script>
+</body>
+</html>

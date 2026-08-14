@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员登录</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .login-box {
+            background: #fff;
+            border-radius: 12px;
+            padding: 32px;
+            width: 360px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .login-box h1 {
+            font-size: 20px;
+            text-align: center;
+            margin-bottom: 24px;
+            color: #333;
+        }
+        .login-box h1 i { color: #ff6600; margin-right: 8px; }
+        .login-box input {
+            width: 100%;
+            height: 42px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 0 14px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .login-box input:focus { border-color: #ff6600; }
+        .login-box button {
+            width: 100%;
+            height: 42px;
+            background: #ff6600;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+            margin-top: 16px;
+            transition: background 0.2s;
+        }
+        .login-box button:active { background: #e05500; }
+        .login-box .error {
+            color: #ff4444;
+            font-size: 13px;
+            text-align: center;
+            margin-top: 12px;
+            display: none;
+        }
+        .login-box .locked {
+            color: #ff4444;
+            font-size: 14px;
+            text-align: center;
+            padding: 20px;
+        }
+        .login-box .locked i { font-size: 36px; display: block; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <h1><i class="fa fa-lock"></i> 管理员登录</h1>
+        {% if locked %}
+        <div class="locked">
+            <i class="fa fa-clock-o"></i>
+            账号已锁定<br>
+            请在 {{ locked // 60 }} 分钟后重试
+        </div>
+        {% else %}
+        <input type="password" id="passwordInput" placeholder="请输入管理密码" autofocus
+               onkeyup="if(event.key==='Enter')doLogin()">
+        <button onclick="doLogin()"><i class="fa fa-sign-in"></i> 登录</button>
+        <div class="error" id="errorMsg"></div>
+        {% endif %}
+    </div>
+    <script>
+        async function doLogin() {
+            const pwd = document.getElementById('passwordInput').value;
+            if (!pwd) return;
+            const btn = document.querySelector('button');
+            btn.disabled = true;
+            try {
+                const resp = await fetch('/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pwd })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    window.location.href = '/admin';
+                } else {
+                    const el = document.getElementById('errorMsg');
+                    el.textContent = data.message;
+                    el.style.display = 'block';
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                document.getElementById('errorMsg').textContent = '请求失败';
+                document.getElementById('errorMsg').style.display = 'block';
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

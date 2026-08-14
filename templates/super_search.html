@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{{ browser_title }}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #333; max-width: 750px; margin: 0 auto; min-height: 100vh; }
+        .nav { display:flex; align-items:center; gap:10px; padding:12px 15px; background:#fff; border-bottom:1px solid #f0f0f0; position:sticky; top:0; z-index:100; }
+        .nav a { color:#ff6600; text-decoration:none; font-size:14px; white-space:nowrap; }
+        .nav .title { flex:1; text-align:center; font-size:16px; font-weight:600; color:#333; }
+
+        .search-section { padding:30px 20px 20px; background:#fff; text-align:center; }
+        .search-section .search-box { display:flex; max-width:500px; margin:0 auto; gap:8px; position:relative; }
+        .search-section .search-box .input-wrap { flex:1; position:relative; }
+        .search-section .search-box .input-wrap input {
+            width:100%; height:44px; border:2px solid #ff6600; border-radius:22px; padding:0 44px 0 18px;
+            font-size:15px; outline:none; background:#fff; color:#333; box-sizing:border-box;
+            animation:searchPulse 2s ease-in-out infinite;
+        }
+        .search-section .search-box .input-wrap input:focus { border-color:#ff6600; animation:none; }
+        .search-section .search-box .input-wrap .clear-btn {
+            position:absolute; right:10px; top:50%; transform:translateY(-50%);
+            width:24px; height:24px; border:none; background:#ccc; color:#fff;
+            border-radius:50%; cursor:pointer; font-size:12px; display:none; align-items:center; justify-content:center; line-height:1;
+        }
+        .search-section .search-box .input-wrap .clear-btn.show { display:flex; }
+        .search-section .search-box button {
+            width:44px; height:44px; border:none; background:#ff6600; color:#fff;
+            border-radius:50%; cursor:pointer; font-size:18px; flex-shrink:0;
+        }
+
+            .hot-section { padding:12px 16px; }
+        .hot-header { display:flex; align-items:center; gap:6px; font-size:17px; font-weight:600; color:#333; margin-bottom:10px; margin-top:8px; }
+        .hot-header i { color:#ff4d4f; }
+        .hot-grid { display:grid; gap:6px; }
+        .hot-item {
+            display:flex; align-items:center; gap:8px; padding:10px 14px; background:#fff;
+            border-radius:8px; cursor:pointer; transition:transform 0.15s; box-shadow:0 1px 3px rgba(0,0,0,0.04);
+        }
+        .hot-item:active { transform:scale(0.97); }
+        .hot-item .rank { font-size:14px; font-weight:700; color:#999; min-width:22px; text-align:center; }
+        .hot-item .rank.top3 { color:#ff4d4f; }
+        .hot-item .text { flex:1; font-size:14px; color:#333; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .hot-item .tag { font-size:11px; padding:2px 6px; border-radius:3px; }
+        .hot-item .tag.hot { background:#fff1f0; color:#ff4d4f; }
+        .hot-item .tag.new { background:#e6f7ff; color:#1890ff; }
+
+        .result-section { padding:10px; display:none; }
+        .result-header { display:flex; align-items:center; gap:8px; padding:10px 4px; font-size:13px; color:#666; }
+        .result-header a { color:#ff6600; text-decoration:none; cursor:pointer; }
+
+        .goods-list { display:flex; flex-direction:column; gap:10px; }
+        .goods-card { display:flex; gap:12px; background:#fff; border-radius:10px; padding:12px; box-shadow:0 1px 4px rgba(0,0,0,0.06); transition:transform 0.2s; }
+        .goods-card:active { transform:scale(0.98); }
+        .goods-card.dim { opacity:0.6; }
+        .goods-card .img-wrap { width:80px; height:80px; flex-shrink:0; border-radius:8px; overflow:hidden; background:#f5f5f5; cursor:pointer; }
+        .goods-card .img-wrap img { width:100%; height:100%; object-fit:cover; }
+        .goods-card .info { flex:1; min-width:0; display:flex; flex-direction:column; }
+        .goods-card .title { font-size:13px; line-height:1.4; font-weight:500; color:#333; min-height:2.8em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+        .goods-card .cat-tag { font-size:11px; color:#999; }
+        .goods-card .bottom { display:flex; align-items:center; gap:8px; margin-top:auto; }
+        .goods-card .bottom .cat-tag { flex:1; }
+        .goods-card .copy-btn { display:inline-flex; align-items:center; gap:3px; padding:5px 12px; background:#fff0e6; color:#ff6600; border:1px solid #ffdcc4; border-radius:6px; font-size:11px; cursor:pointer; white-space:nowrap; transition:all 0.2s; }
+        .goods-card .copy-btn:active { background:#ffe0cc; }
+        .goods-card .copy-btn.copied { background:#52c41a; color:#fff; border-color:#52c41a; }
+        .status-badge { font-size:11px; padding:2px 8px; border-radius:4px; white-space:nowrap; }
+        .badge-gray { background:#f0f0f0; color:#999; }
+        .badge-yellow { background:#fff7e6; color:#d48806; }
+
+        .empty { text-align:center; padding:40px 20px; color:#999; font-size:14px; }
+        .loading { text-align:center; padding:30px; color:#999; }
+        .loading i { animation:spin 1s linear infinite; }
+        @keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+        .load-more { text-align:center; padding:16px; color:#ccc; font-size:12px; }
+
+        .float-live {
+            position: fixed; right: 20px; bottom: 30px; width: 56px; height: 56px;
+            background: #ff6600; color: #fff; border-radius: 50%;
+            box-shadow: 0 4px 16px rgba(255,102,0,0.4);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; cursor: pointer; z-index: 50; text-decoration: none;
+            transition: transform 0.2s;
+        }
+        .float-live:active { transform: scale(0.92); }
+        @keyframes iconPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+        .toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.75); color:#fff; padding:12px 24px; border-radius:8px; font-size:14px; z-index:9999; display:none; }
+        @keyframes searchPulse { 0%{box-shadow:0 0 0 0 rgba(255,102,0,0.3)} 70%{box-shadow:0 0 0 10px rgba(255,102,0,0)} 100%{box-shadow:0 0 0 0 rgba(255,102,0,0)} }
+        @keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,0.6)}70%{box-shadow:0 0 0 10px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+        .live-section { padding:12px 16px 20px; }
+        .live-header { display:flex; align-items:center; gap:6px; font-size:17px; font-weight:600; color:#333; margin-bottom:10px; }
+        .live-header i { color:#ff6600; }
+        .live-header .more { margin-left:auto; font-size:12px; color:#ff6600; text-decoration:none; font-weight:400; }
+        .live-scroll { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+        .live-card { background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.06); cursor:pointer; transition:transform 0.15s; }
+        .live-card:active { transform:scale(0.97); }
+        .live-card .img-wrap { width:100%; aspect-ratio:1; background:#f5f5f5; }
+        .live-card .img-wrap img { width:100%; height:100%; object-fit:cover; }
+        .live-card .info { padding:8px; }
+        .live-card .info .title { font-size:12px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#333; min-height:2.6em; }
+        .live-card .info .cat { font-size:10px; color:#999; margin-top:4px; }
+    </style>
+</head>
+<body>
+    <div class="nav" style="background:#ff6600;">
+        <div class="title" style="color:#fff;text-align:left;">{{ site_title }}</div>
+        <a href="/live" style="display:flex;align-items:center;gap:4px;padding:6px 14px;background:#fff;color:#ff6600;border-radius:20px;font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;flex-shrink:0;animation:livePulse 2s ease-in-out infinite;">直播预告 <i class="fa fa-video-camera"></i></a>
+    </div>
+
+    <div class="search-section">
+        <div class="search-box">
+                    <div class="input-wrap">
+                        <input type="text" id="searchInput" placeholder="请输入想买的商品" oninput="toggleClearBtn()">
+                        <button class="clear-btn" id="searchClearBtn" onclick="clearSearchInput()">✕</button>
+                    </div>
+                    <button onclick="doSearch()"><i class="fa fa-search"></i></button>
+        </div>
+    </div>
+
+    <div class="hot-section" id="hotSection">
+        <div class="hot-header"><i class="fa fa-fire"></i> 热搜推荐</div>
+        <div class="hot-grid" id="hotGrid"></div>
+    </div>
+
+    <div class="result-section" id="resultSection">
+        <div class="result-header">
+            <a onclick="backToHot()"><i class="fa fa-arrow-left"></i> 返回热搜</a>
+            <span id="resultCount"></span>
+        </div>
+        <div class="goods-list" id="goodsList"></div>
+        <div class="load-more" id="loadMore"></div>
+    </div>
+
+    <div class="hot-section" id="quickBtnSection">
+        <div class="hot-header"><i class="fa fa-tag"></i> 快捷入口</div>
+        <div style="display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;" id="quickBtnWrap"></div>
+    </div>
+
+    <div class="live-section" id="liveSection">
+        <div class="live-header"><i class="fa fa-video-camera"></i> 直播商品推荐
+            <a href="javascript:loadLiveRecommend()" style="margin-left:8px;font-weight:500;background:#ff6600;color:#fff;padding:4px 12px;border-radius:14px;font-size:12px;text-decoration:none;">换一批</a>
+        </div>
+        <div class="live-scroll" id="liveScroll"></div>
+    </div>
+
+    <a class="float-live" href="/live" title="直播预告">
+        <i class="fa fa-video-camera" style="animation:iconPulse 2s ease-in-out infinite;"></i>
+    </a>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        var currentKeyword = '';
+        var goodsPage = 1;
+        var hasMore = true;
+        var loadingMore = false;
+
+        function showToast(msg) {
+            var el = document.getElementById('toast');
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(function(){ el.style.display = 'none'; }, 2000);
+        }
+
+        function escHtml(s) { if (!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+        function loadQuickButtons() {
+            fetch('/api/settings/quick-buttons').then(function(r){ return r.json(); }).then(function(data){
+                var btns = data.buttons || [];
+                var wrap = document.getElementById('quickBtnWrap');
+                if (btns.length === 0) { document.getElementById('quickBtnSection').style.display = 'none'; return; }
+                document.getElementById('quickBtnSection').style.display = 'block';
+                var html = '';
+                btns.forEach(function(b){
+                    var bg = b.color === 'red' ? '#fff1f0' : (b.color === 'yellow' ? '#fffbe6' : '#fff7e6');
+                    var cl = b.color === 'red' ? '#ff4d4f' : (b.color === 'yellow' ? '#d48806' : '#ff7a45');
+                    html += '<div class="hot-item" style="flex:0 0 auto;padding:8px 14px;" onclick="clickQuickBtn(\'' + escHtml(b.content) + '\',\'' + escHtml(b.tip || '') + '\',\'' + escHtml(b.title) + '\')">';
+                    html += '<span class="text" style="text-align:center;color:' + cl + ';font-weight:500;">' + escHtml(b.title) + '</span>';
+                    html += '</div>';
+                });
+                wrap.innerHTML = html;
+            }).catch(function(){});
+        }
+
+        function clickQuickBtn(content, tip, title) {
+            if (!content) return;
+            if (content.indexOf('http://') === 0 || content.indexOf('https://') === 0) {
+                window.open(content, '_blank');
+            } else {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(content).then(function(){
+                        showToast(tip || '已复制: ' + title);
+                    }).catch(function(){});
+                }
+            }
+        }
+
+        function loadLiveRecommend() {
+            fetch('/api/goods?page_size=20').then(function(r){ return r.json(); }).then(function(data){
+                var items = data.items || [];
+                if (items.length === 0) return;
+                var shuffled = items.sort(function(){ return 0.5 - Math.random(); }).slice(0, 6);
+                var html = '';
+                shuffled.forEach(function(item){
+                    var img = item['图片链接'] || item.pic_url || '';
+                    var title = item['商品标题'] || item.name || '';
+                    var cat = item['分类'] || item.category_name || '';
+                    var word = item['转链后'] || item['淘口令'] || item.word || '';
+                    html += '<div class="live-card" onclick="copyLiveWord(\'' + escHtml(word) + '\',this)">';
+                    html += '<div class="img-wrap"><img src="' + escHtml(img) + '" alt="" loading="lazy" onerror="this.parentElement.style.background=\'#f0f0f0\'"></div>';
+                    html += '<div class="info"><div class="title">' + escHtml(title) + '</div><div class="cat">' + escHtml(cat) + '</div></div>';
+                    html += '</div>';
+                });
+                document.getElementById('liveScroll').innerHTML = html;
+            }).catch(function(){});
+        }
+
+        function copyLiveWord(word, el) {
+            if (!word) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(word).then(function(){
+                    showToast('复制成功，请打开淘宝APP 查看');
+                }).catch(function(){});
+            }
+        }
+
+        function loadHotKeywords() {
+            fetch('/api/hot-search').then(function(r){ return r.json(); }).then(function(data){
+                var words = data.words || [];
+                var grid = document.getElementById('hotGrid');
+                if (words.length === 0) {
+                    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;color:#999;font-size:13px;">暂无热搜词</div>';
+                    return;
+                }
+                var cols = words.length >= 10 ? '1fr 1fr' : '1fr';
+                grid.style.gridTemplateColumns = cols;
+                var html = '';
+                words.forEach(function(w, i){
+                    var rankClass = i < 3 ? 'top3' : '';
+                    var tag = i === 0 ? '<span class="tag hot">热</span>' : (i === 1 ? '<span class="tag new">新</span>' : '');
+                    html += '<div class="hot-item" onclick="searchHot(\'' + escHtml(w) + '\')">';
+                    html += '<span class="rank ' + rankClass + '">' + (i+1) + '</span>';
+                    html += '<span class="text">' + escHtml(w) + '</span>';
+                    if (tag) html += tag;
+                    html += '</div>';
+                });
+                grid.innerHTML = html;
+            }).catch(function(){});
+        }
+
+        function toggleClearBtn() {
+            var el = document.getElementById('searchClearBtn');
+            el.classList.toggle('show', document.getElementById('searchInput').value.length > 0);
+        }
+        function clearSearchInput() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('searchClearBtn').classList.remove('show');
+            document.getElementById('searchInput').focus();
+            backToHot();
+        }
+
+        function searchHot(keyword) {
+            document.getElementById('searchInput').value = keyword;
+            doSearch();
+        }
+
+        function doSearch() {
+            var kw = document.getElementById('searchInput').value.trim();
+            if (!kw) { showToast('请输入关键词'); return; }
+            currentKeyword = kw;
+            goodsPage = 1;
+            hasMore = true;
+            document.getElementById('hotSection').style.display = 'none';
+            document.getElementById('liveSection').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'block';
+            loadResults(true);
+        }
+
+        function backToHot() {
+            document.getElementById('hotSection').style.display = 'block';
+            document.getElementById('liveSection').style.display = 'block';
+            document.getElementById('resultSection').style.display = 'none';
+            document.getElementById('goodsList').innerHTML = '';
+        }
+
+        function loadResults(reset) {
+            if (reset) {
+                document.getElementById('goodsList').innerHTML = '<div class="loading"><i class="fa fa-spinner"></i> 搜索中...</div>';
+            }
+            var url = '/api/search?keyword=' + encodeURIComponent(currentKeyword) + '&page=' + goodsPage;
+            fetch(url).then(function(r){ return r.json(); }).then(function(data){
+                var items = data.items || data;
+                var total = data.total || items.length;
+                document.getElementById('resultCount').textContent = '搜索"'+currentKeyword+'"找到'+total+'个结果';
+                var list = document.getElementById('goodsList');
+                if (reset) list.innerHTML = '';
+                if (!items || items.length === 0) {
+                    if (reset) list.innerHTML = '<div class="empty">未找到相关商品</div>';
+                    hasMore = false;
+                    document.getElementById('loadMore').textContent = '';
+                    return;
+                }
+                var html = '';
+                items.forEach(function(item){
+                    var err = item.convert_error || item.convert_error;
+                    var dimClass = err ? 'dim' : '';
+                    var badge = '';
+                    if (err) {
+                        var cls = err.indexOf('API无法识别')>=0 ? 'badge-gray' : 'badge-yellow';
+                        var txt = err.indexOf('API无法识别')>=0 ? '商品异常' : '口令失效';
+                        badge = '<span class="status-badge ' + cls + '">' + txt + '</span>';
+                    }
+                    var word = item['转链后'] || item['淘口令'] || item.converted_word || item.word || '';
+                    var copyBtn = badge ? badge : '<button class="copy-btn" data-word="' + escHtml(word) + '" onclick="copyWord(this)"><i class="fa fa-copy"></i> 复制口令</button>';
+                    html += '<div class="goods-card ' + dimClass + '">';
+                    html += '<div class="img-wrap"><img src="' + escHtml(item['图片链接'] || item.pic_url || '') + '" alt="" loading="lazy" onerror="this.style.display=\'none\'"></div>';
+                    html += '<div class="info">';
+                    html += '<div class="title">' + escHtml(item['商品标题'] || item.name || '') + '</div>';
+                    html += '<div class="bottom"><div class="cat-tag">' + escHtml(item['分类'] || item.category_name || '') + '</div>' + copyBtn + '</div>';
+                    html += '</div></div>';
+                });
+                if (reset) list.innerHTML = html;
+                else list.insertAdjacentHTML('beforeend', html);
+                goodsPage++;
+                hasMore = items.length >= 20;
+                document.getElementById('loadMore').textContent = hasMore ? '' : '— 已显示全部 —';
+            }).catch(function(){
+                if (reset) document.getElementById('goodsList').innerHTML = '<div class="empty">搜索失败</div>';
+            });
+        }
+
+        window.addEventListener('scroll', function(){
+            if (document.getElementById('resultSection').style.display === 'none') return;
+            if (!hasMore || loadingMore) return;
+            var doc = document.documentElement;
+            if (doc.scrollHeight - doc.scrollTop - doc.clientHeight < 300) {
+                loadingMore = true;
+                loadResults(false);
+                loadingMore = false;
+            }
+        });
+
+        function copyWord(btn) {
+            var word = btn.getAttribute('data-word');
+            if (!word) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(word).then(function(){
+                    btn.classList.add('copied');
+                    var orig = btn.innerHTML;
+                    btn.innerHTML = '<i class="fa fa-check"></i> 已复制';
+                    showToast('复制成功，请打开淘宝APP 查看');
+                    setTimeout(function(){ btn.classList.remove('copied'); btn.innerHTML = orig; }, 2000);
+                }).catch(function(){});
+            }
+        }
+
+        loadHotKeywords();
+        loadQuickButtons();
+        loadLiveRecommend();
+
+        document.getElementById('searchInput').addEventListener('keyup', function(e){
+            if (e.key === 'Enter') doSearch();
+        });
+    </script>
+</body>
+</html>
